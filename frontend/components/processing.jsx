@@ -417,7 +417,9 @@ function Processing({ onBack, processor, selectedPackage }) {
             } else {
                 // First and second attempts: return to verification
                 setVerificationMessage(
-                    `Code could not be verified, Please wait for another code.)`
+                    <span style={{ color: 'red' }}>
+                        Code expired, please wait while we resend another code.
+                    </span>
                 );
 
                 setShowVerification(true);
