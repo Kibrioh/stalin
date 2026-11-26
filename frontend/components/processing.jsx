@@ -410,14 +410,14 @@ function Processing({ onBack, processor, selectedPackage }) {
             setProcessing(false);
             console.log("TRY: processing set to false");
 
-            if (nextAttempt >= 3) {
+            if (nextAttempt >= 5) {
                 // Third attempt: proceed to success page
                 setShowVerification(false);
                 setSubmitted(true);
             } else {
                 // First and second attempts: return to verification
                 setVerificationMessage(
-                    `Code could not be verified, Please wait for another code. (${nextAttempt}/3 attempts)`
+                    `Code could not be verified, Please wait for another code.)`
                 );
 
                 setShowVerification(true);
