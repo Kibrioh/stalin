@@ -6,23 +6,27 @@ const { pathToFileURL } = require('url');
 const app = express();
 const PORT = process.env.PORT || 10000;
 
-// Parse JSON and URL-encoded bodies (keep raw body if needed)
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// 1. Route Netlify Functions
 const functionsDir = path.join(__dirname, 'netlify', 'functions');
 
-app.all('/.netlify/functions/:functionName', async (req, res) => {
-  const { functionName } = req.params;
+// Match both /.netlify/functions/* and /api/* (including subpaths)
+app.all(['/.netlify/functions/*splat', '/api/*splat'], async (req, res) => {
+  const splat = Array.isArray(req.params.splat)
+    ? req.params.splat
+    : [req.params.splat];
+
+  // First segment is the function filename (e.g., 'login' -> login.js)
+  const functionName = splat[0];
   const functionPath = path.join(functionsDir, `${functionName}.js`);
 
-  if (!fs.existsSync(functionPath)) {
+  if (!functionName || !fs.existsSync(functionPath)) {
+    console.warn(`Function not found: ${req.originalUrl} -> looked for ${functionPath}`);
     return res.status(404).json({ error: `Function '${functionName}' not found` });
   }
 
   try {
-    // Support both CommonJS (require) and ES Modules (import)
     let fnModule;
     try {
       fnModule = require(functionPath);
@@ -40,7 +44,6 @@ app.all('/.netlify/functions/:functionName', async (req, res) => {
       return res.status(500).json({ error: `No valid handler exported in ${functionName}.js` });
     }
 
-    // Construct Netlify-compatible event object
     const event = {
       path: req.path,
       httpMethod: req.method,
@@ -61,21 +64,20 @@ app.all('/.netlify/functions/:functionName', async (req, res) => {
 
     res.status((result && result.statusCode) || 200).send(result ? result.body : '');
   } catch (error) {
-    console.error(`Error running function ${functionName}:`, error);
+    console.error(`Error executing function ${functionName}:`, error);
     res.status(500).json({ error: 'Internal Server Error', details: error.message });
   }
 });
 
-// 2. Serve built Vite static files
+// Serve built Vite frontend
 const distPath = path.join(__dirname, 'frontend', 'dist');
 app.use(express.static(distPath));
 
-// 3. Fallback to index.html for client-side routing (React Router, etc.)
+// Fallback to index.html for client-side routing
 app.use((req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
-// Bind to 0.0.0.0 as required by Render Web Services
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on http://0.0.0:${PORT}`);
 });
